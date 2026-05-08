@@ -1,0 +1,123 @@
+#+TITLE: Zephyr Dictionary Log Viewer
+#+AUTHOR: Convadis
+#+OPTIONS: toc:2 num:nil
+
+A cross-platform desktop GUI (Linux + Windows) that decodes
+[[https://docs.zephyrproject.org/latest/services/logging/index.html#dictionary-based-logging][Zephyr's
+dictionary-based logging]]. Drop in the JSON dictionary generated at
+build time and a binary log capture, and it renders the messages with
+filters for log severity, module, and free-text search.
+
+It's a Dart port of Zephyr's reference Python parser
+(=scripts/logging/dictionary/=) wrapped in a Flutter UI -- no Python
+toolchain required on the operator's machine.
+
+* Features
+
+- Loads Zephyr =log_dictionary.json= (database versions 1, 2, and 3).
+- Decodes binary logs, ASCII-hex dumps, and hex with the =##ZLOGV1##=
+  marker.
+- Strips the =Process:= header that RTT captures prepend.
+- Filter by severity (=err= / =wrn= / =inf= / =dbg=) and module name.
+- Free-text search across rendered messages.
+- Inline hex-dump rendering for entries carrying =data_len > 0=.
+- Click any line to copy its message to the clipboard.
+- Color-coded severity, monospace layout, virtualized list view.
+
+* Screenshots
+
+(Add =doc/screenshot.png= and reference it here when convenient.)
+
+* Quick start
+
+** Run from source
+
+#+begin_src sh
+flutter pub get
+flutter run -d linux        # or: flutter run -d windows
+#+end_src
+
+** Build a release bundle
+
+#+begin_src sh
+flutter build linux --release
+# Output: build/linux/x64/release/bundle/logdict_viewer
+
+flutter build windows --release
+# Output: build\windows\x64\runner\Release\logdict_viewer.exe
+#+end_src
+
+** Use it
+
+1. Click *Pick dictionary JSON…* and select the
+   =log_dictionary.json= file produced in the Zephyr build directory.
+2. Pick the input mode that matches your capture: =Binary=,
+   =Hex (raw)=, or =Hex (after ##ZLOGV1##)=.
+3. Click *Pick log file…* and select the capture.
+4. Use the level chips, module dropdown, and search box to narrow
+   things down.
+
+* Input formats
+
+| Mode                       | When to use                                                |
+|----------------------------+------------------------------------------------------------|
+| Binary                     | Raw binary log dumped to a file (default)                  |
+| Hex (raw)                  | ASCII hex characters only -- whitespace is ignored         |
+| Hex (after =##ZLOGV1##=)   | Mixed text + hex, e.g. console output with the marker     |
+
+For binary input, an RTT-style =Process:= header followed by a newline
+is automatically trimmed before parsing.
+
+* Project layout
+
+#+begin_src text
+lib/
+├── main.dart                  # App, file pickers, filters, list view
+└── parser/
+    ├── database.dart          # log_dictionary.json loader
+    ├── data_types.dart        # va_list size/alignment per arch
+    ├── log_entry.dart         # LogEntry, LogLevel
+    ├── parser.dart            # Abstract LogParser + factory
+    ├── parser_v1.dart         # DB versions 1 & 2
+    ├── parser_v3.dart         # DB version 3
+    └── printf.dart            # sprintf normalizer
+#+end_src
+
+* Mapping to Zephyr's reference parser
+
+Each Dart file mirrors a file in =zephyrproject-rtos/zephyr= under
+=scripts/logging/dictionary/=:
+
+| Dart file              | Python source                          |
+|------------------------+----------------------------------------|
+| =database.dart=        | =dictionary_parser/log_database.py=    |
+| =data_types.dart=      | =dictionary_parser/data_types.py=      |
+| =parser.dart=          | =dictionary_parser/log_parser.py=      |
+| =parser_v1.dart=       | =dictionary_parser/log_parser_v1.py=   |
+| =parser_v3.dart=       | =dictionary_parser/log_parser_v3.py=   |
+| =main.dart= preprocess | =log_parser.py= (top-level CLI)        |
+
+When the upstream =ZEPHYR_DICT_LOG_VER= changes, port the new
+=log_parser_vN.py= into a new =parser_vN.dart= and add it to the
+=LogParser.create()= factory.
+
+* Development
+
+#+begin_src sh
+flutter analyze
+flutter test
+#+end_src
+
+* Limitations
+
+- =%*= width-from-argument is not consumed (matches the upstream
+  reference parser).
+- =long double= values are read as 8-byte =double= (Python's parser
+  does the same; the format string still skips 16 bytes correctly).
+- Big-endian targets follow the upstream parser's bitfield layout,
+  which assumes LSB-first packing.
+
+* License
+
+Same license as the parent project. The parser logic is a
+reimplementation of code from Zephyr (Apache-2.0).
