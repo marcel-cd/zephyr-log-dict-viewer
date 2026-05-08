@@ -123,10 +123,6 @@ abstract class LogParser {
         if (ch == 's') {
           final ptr = (value is int) ? value : (value as num).toInt();
           value = _lookupString(ptr, argOffset, stringTable);
-        } else if (ch == 'c') {
-          // %c expects a string in Dart's sprintf
-          final code = (value is int) ? value : (value as num).toInt();
-          value = String.fromCharCode(code & 0xFF);
         }
 
         args.add(value);
